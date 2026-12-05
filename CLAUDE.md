@@ -27,12 +27,16 @@ The design is `~/Projects/resolume/specs/SPEC-xenon.md`.
 - The harness's clips: `--clip look|black|white`
 - Film: `./build/xntest --film 600 --size 1280x720 --script cues | ffmpeg -f rawvideo -pix_fmt rgba -s 1280x720 -r 60 -i - out.mp4`
 - A clip through it: `ffmpeg -i in.mov -vf fps=60 -f rawvideo -pix_fmt rgba - | ./build/xntest --pipe --size WxH | ffmpeg …`
+- As Resolume draws: `--repeat N` draws every frame N times at the same host time (with
+  `--film`, `--pipe` and `--out`)
 
 ## Verify
 - Everything: `tools/verify.sh` (about three minutes on an M4 Max: fresh universal build, every
   picture check at 1280x720 and 320x180, again on Apple's software renderer, the
-  offline checks, the negative controls, 13 mutants, the sweep, lipo, plist, ad-hoc
-  signature, `oxbow probe` and `selftest`, the pipe, the bench). oxbow is found on
+  offline checks, the pipe, the Repeat draws step (`--film 240` once against
+  `--repeat 3`, byte for byte, on a fast chase and on Onset), the negative controls,
+  15 mutants, the sweep, the Arena presets step, lipo, plist, ad-hoc signature,
+  `oxbow probe` and `selftest`, the bench). oxbow is found on
   PATH or `OXBOW=/path/to/oxbow`; never build it inside `~/Projects`.
 - **The slices** (no GL): `--reader` (the four presets and the 7.28.1 polygon-and-masks
   save, to the corners Arena wrote), `--pointer` (a scratch Documents tree: the
@@ -43,9 +47,15 @@ The design is `~/Projects/resolume/specs/SPEC-xenon.md`.
   (a flash's light over all its frames is E; frames fall by e^(-T/τ)), `--chase`
   (every head on every frame of 24 beats, every pattern), `--audio`.
 - **The picture**: `--inside` (every pixel of every head, lit alone, against a
-  winding number in double, Fill and Outline), `--alpha`, `--resize`, `--state`.
+  winding number in double, Fill and Outline), `--alpha`, `--resize`, `--state` (2:
+  every draw, and InitGL/DeInitGL).
+- **Resolume's habits** (v0.1.1): `--repeats` (three draws a frame against one, every
+  flash and step counted once), `--follower` (no GL, also under `--offline`: a frame of
+  no time moves no follower), `--diag` (the log folder by mkdir(2), under a path with a
+  quote), `--clock` (real time, about 2.5 s: the switch onto the host's clock takes no
+  step; a regression guard, v0.1.0 passed it too).
 - **The rest**: `--cues`, `--names`; `--offline` is what CI runs (no GL).
-- The checks can fail: `--negative` (16 wrong models), `tools/mutate.sh` (13 mutants).
+- The checks can fail: `--negative` (18 wrong models), `tools/mutate.sh` (15 mutants).
 - No dead controls: `python3 tools/sweep.py` (19 swept, all live; the 20th, Audio,
   is the input Threshold is swept through; `--bare` lists the five that need a context).
 - Render cost: `./build/xntest --bench`.
@@ -57,6 +67,15 @@ The design is `~/Projects/resolume/specs/SPEC-xenon.md`.
   Close, so the plugin stats them every 0.5 s of its own clock and re-reads on mtime;
   a re-read that finds the same regions is not a new map.
 - **The file is read on the render thread**, never in a setter or the constructor.
+  SliceMap polls every 0.5 s of plugin time from ProcessOpenGL (stats the preset,
+  re-reads the small `AdvancedOutput.xml` pointer). The constructor's one disk touch is
+  the Arena preset installer, inside Resolume only: don't write that it touches no disk.
+- **The repeat guard is load-bearing.** A frame of no time makes the light zero by design
+  (the exposure covers (t0, t1]), so a repeat draw of an instant, which Resolume makes for
+  its preview, output and thumbnails, would go dark. A host time that moved by under
+  `kRepeatSeconds` redraws the last light and advances nothing (clock, audio, beat, Fire,
+  chase, banks). See AGENTS.md's traps.
+- InitGL and DeInitGL run inside `ScopedGLState`, as ProcessOpenGL does.
 - **The light buffer is R32F.** RGBA16F truncated on this Mac's GPU (AGENTS.md).
 - **The inside test is the shader's**: an even-odd crossing count, half-open, over
   the head's edges in an RGBA32F texture, one bbox quad per lit head, additive. The
@@ -99,8 +118,18 @@ The design is `~/Projects/resolume/specs/SPEC-xenon.md`.
 - The page draws nothing until the visitor presses Start under its photosensitivity
   warning. Keep it that way, and keep its presets under three flashes a second a head.
 
+## Arena presets (v0.1.1)
+- Five, Arena-only (no Preset control), in Resolume's own menu: Beat Chase, Bar Hit,
+  Outline Bounce, Blackout Reveal, Warm Build. They flash: keep any new one at or below 2
+  flashes a second per area and 0.5 Hz full-field at 120 BPM.
+- Edit `presets/arena.json`, then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`
+  writes `presets/arena/**.xml`; `cmake/ArenaPresets.cmake` compiles them in; commit both.
+  verify.sh's "Arena presets" step checks they are current. `arena_presets.py harvest`
+  re-reads the control list from a running Arena into `presets/arena-schema.json`.
+
 ## Not done yet
-- No OpenFX port, no presets, no user guide.
+- No OpenFX port, no Preset control.
 - See README's Status for what Arena on this Mac has and hasn't shown.
 
 ## Diagnostics

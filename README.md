@@ -8,12 +8,22 @@
 > flash's peak follows the capacitor's (1 − e^(−Δt/RC))² to 3.5e-6; a flash's light summed
 > over every frame it lands in is its energy, whatever its length; every head lights on
 > the frame its beat falls in, for every pattern; and every pixel of every head, lit
-> alone, is inside its slice exactly when an independent winding number says so. 16
-> negative controls and 13 one-character mutants prove the checks can fail. The full
-> rundown, including what Arena has and hasn't shown, is under [Status](#status).
+> alone, is inside its slice exactly when an independent winding number says so; and
+> drawing each frame three times, as Resolume does, gives the same film byte for byte as
+> drawing it once. 18 negative controls and 15 one-character mutants prove the checks can
+> fail. In Resolume on macOS it's only been driven through Arena's REST API, and drawn there
+> as stills. The full rundown, including what Arena has and hasn't shown, is under
+> [Status](#status).
 
 Every slice in your Advanced Output is a xenon strobe head, and a lighting desk's chase
 fires them. An FFGL effect for [Resolume](https://resolume.com) Arena and Avenue.
+
+> **Photosensitivity warning.** Xenon is a strobe: what it puts on screen flashes, and
+> flashing light can trigger seizures in people with photosensitive epilepsy. Broadcast and
+> web guidance draws the line at three flashes a second over a large part of the picture. At
+> 120 BPM, Trigger Half Beat and faster, or Onset on busy music, goes over it on a big slice
+> or with Pattern All. The [user guide](docs/USER-GUIDE.md#flashing-and-keeping-it-safe) says
+> how to keep a chase inside it. Warn your audience, as you would for any strobe.
 
 ![Five white outlines over a dark striped clip: a frame round the whole picture, a rectangle tilted a little at the top right, a small triangle at the top left, a tall triangle whose apex touches the top edge and whose base lies on the bottom edge, and a circle at the bottom left](docs/hero.png)
 
@@ -123,9 +133,62 @@ preset you choose.
 | | **Order** | As Listed (Arena's panel order), Left to Right, Top to Bottom |
 | | **Rows**, **Columns** | The grid, 1 to 32 each |
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu (the dropdown at the top of the effect's panel) has
+five presets for SW Xenon. Xenon has no Preset control, so all five are Arena-only. Each sets
+the chase (Pattern, Trigger), the strobe (Recharge, Decay, Intensity, Colour) and the look
+(Look, Width, Room Light):
+
+- **Beat Chase**: the defaults. Pattern Forward, Trigger Beat, Recharge 0.25 s, Decay 2 ms,
+  white, Look Fill, Room Light 100%: one slice a beat, a sharp white flash over the clip.
+- **Bar Hit**: Pattern All, Trigger Bar, Recharge 1 s, Decay 20 ms, Look Fill, Room Light
+  100%: every slice at once, once a bar, with a short tail.
+- **Outline Bounce**: Pattern Bounce, Trigger Beat, Recharge 0.25 s, Decay 80 ms, Intensity
+  1.2, Look Outline (12 px), Room Light 100%: tubes round the slices' edges, chasing there and
+  back, each flash a soft glow.
+- **Blackout Reveal**: Pattern Random, Trigger Beat, Recharge 50 ms, Decay 150 ms, Intensity
+  1.5, Look Gate, Room Light 0: black between flashes, and each beat shows one slice of the
+  clip, fading out.
+- **Warm Build**: Pattern Build, Trigger Beat, Recharge 2 s, Decay 80 ms, Intensity 1.2, a warm
+  amber, Look Fill, Room Light 100%: each beat fires every head up to the step's, so the lit
+  area grows across the lap; the first heads fire on every beat and are the weakest, because
+  their banks never get time to refill.
+
+`presets/arena.json` has the exact values; the [user guide](docs/USER-GUIDE.md) says what each
+control does.
+
+**The bundled presets were chosen to stay at or below 2 flashes a second per area and 0.5 Hz
+full-field** (at 120 BPM; the rates scale with the tempo). Bar Hit lights every slice at once,
+once a bar. That full-field figure assumes a map of four or more slices, none filling the picture: a
+slice that fills it flashes the whole picture whenever its head fires, up to twice a second on
+Trigger Beat. Changing Trigger to Quarter Beat or Eighth Beat
+(8 and 16 steps a second at 120 BPM), or to Onset (as fast as the music's hits), flashes much
+faster, well past the line the photosensitivity warning above gives.
+
+There's nothing to install: the first time Arena or Avenue loads Xenon, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Xenon/` (Avenue's own folders in Avenue)
+before Resolume reads that folder. Loaded anywhere but Resolume, it writes nothing. No preset
+touches your rig or the audio: Slices, Preset File, Order, Rows, Columns, Seed, Audio,
+Threshold, the Fire button and Arena's Opacity are left as they are. Xenon only replaces a
+preset it wrote and you haven't changed: edit one and yours stays, delete one and it stays
+gone. Delete the `SW Xenon` folder to get them all back, or set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Status
 
-Version 0.1.0, released 2026-11-16.
+**Version 0.1.1.** v0.1.0 was released on 2026-11-16. v0.1.1 adds the presets above, and:
+
+- **Every flash shows the same in the preview and the output.** Resolume draws each frame
+  more than once (for its preview, its output and its thumbnails), and before, its second draw
+  of a frame showed no light, so a flash could be missing from the output.
+- **Trigger Onset no longer fires extra flashes.** Those repeat draws made the onset detector
+  oversensitive: on the harness's kicks it fired 40 flashes where there were 34.
+- **A Fire press that lands between two draws of the same frame fires once**, on the next
+  frame.
+- **Loading Xenon no longer resets the GL vertex array Resolume had bound.**
+- **The log folder is made without a shell**, and the log works when your home folder's path
+  contains a quote.
 
 **Measured offline**, on an M4 Max and Apple's software renderer, by `xntest` (every picture
 check at 1280x720 and 320x180):
@@ -141,9 +204,16 @@ check at 1280x720 and 320x180):
 - every head's light on every frame of 24 beats at 128 BPM, for every pattern and order;
 - every pixel of every head on every map and on the grid, Fill and Outline, inside its
   slice exactly when a winding number in double says so;
-- onsets stepping the chase; alpha; a resize keeping the banks; the host's GL state;
-- 16 negative controls and 13 mutants (six in the GLSL) caught; all 19 swept controls
-  live;
+- onsets stepping the chase; alpha; a resize keeping the banks; the host's GL state,
+  through every draw and, from v0.1.1, through InitGL and DeInitGL;
+- from v0.1.1, Resolume's repeat draws: each frame drawn three times at the same host time
+  gives the same film, byte for byte, as each drawn once, on a fast chase and on the onset
+  detector's kicks, with every flash and step counted once; the onset detector's followers
+  unmoved by a frame of no time; the clock as Resolume sends it (milliseconds, an hour in)
+  switching onto the host's time with no burst of steps; the log folder made through a path
+  with a quote in it;
+- 18 negative controls and 15 mutants (six in the GLSL) caught; all 19 swept controls
+  live; the presets compiled in are what `presets/arena.json` says;
 - GPU cost: 0.65 ms a frame at 4K with unmaptest's four heads, 0.90 ms with 256.
 
 **In Arena on macOS** (7.29.0, M4 Max, 2026-11-16, a local build): it loads and registers
@@ -152,7 +222,13 @@ draws in the composition: with Look Outline, Pattern All and Room Light 35%, the
 composition monitor showed the five slices' outlines over the clip, across the whole
 composition rather than only the clip's rectangle.
 
-**In Arena on Windows** (7.27.1 on Mesa llvmpipe, software rendering, 2026-11-16): the
+**v0.1.1 in Arena on macOS** (7.29, through its REST API): it loads, and every one of the five
+presets is listed under SW Xenon and recalls exactly the values `presets/arena.json` asks for,
+read back through the API. Each was drawn there as a still on a test picture; none was watched
+moving, and the stills landed between flashes, so the flashes themselves, and the fixes above,
+are proven by the harness, not in Resolume.
+
+**v0.1.0 in Arena on Windows** (7.27.1 on Mesa llvmpipe, software rendering, 2026-11-16): the
 release's own Windows build loads and registers; all 26 controls (Xenon's 25 and Arena's
 Opacity) match their declared names, order, types, ranges and defaults; it reads a preset
 through Preset File; Arena's log stays clean. A screen capture of Arena's Composition
@@ -161,7 +237,7 @@ Arena's clip thumbnail, which the fleet's automated gate reads, never shows Xeno
 most likely because the light is what a head gave off since the last render and the
 thumbnail is a render of its own; so the gate measured only Opacity and Room Light control
 by control (both change the picture) and records the other 16 as out of its reach. The
-harness measures those.
+harness measures those. v0.1.1 on Windows: WINDOWS_PENDING.
 
 **Not established:**
 
@@ -196,8 +272,9 @@ The release build is universal (Apple Silicon and Intel); add
 
     tools/verify.sh
 
-builds from scratch, checks the bundle, and runs every check, the negative controls,
-the mutants, the sweep for dead controls, and the bench. `./build/xntest --help` lists the
+builds from scratch, checks the bundle, and runs every check, the repeat draws (a film
+drawn once against the same film drawn three times a frame), the negative controls, the
+mutants, the sweep for dead controls, the Arena presets, and the bench. `./build/xntest --help` lists the
 checks one by one, and renders frames and films offline. `./build/slicedump --active`
 prints the heads Xenon would find in the preset Arena has active.
 

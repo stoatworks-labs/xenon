@@ -27,6 +27,13 @@ Three models in sequence, each in its own file:
   the head's edges (and its mask's) in an edge texture; then the clip and the light are
   composited in linear light (Fill, Outline, Gate).
 
+Public at github.com/stoatworks-labs/xenon, released at **v0.1.0** on 2026-11-16.
+**v0.1.1** adds the fleet's repeat-draw guard (a repeat of an instant redraws its light and
+advances nothing), a follower fix for frames of no time, `ScopedGLState` round InitGL and
+DeInitGL, a shell-free log folder, and five Arena-native presets (see *Arena-native presets*).
+On macOS Resolume has only driven v0.1.1 through its REST API (the presets); v0.1.1 on
+Windows: WINDOWS_PENDING.
+
 ## Decisions taken without asking (the brief says decide and write it down)
 
 - **`XN01`, `SW Xenon`.** The id was free across `~/Projects/resolume` and `~/dev`; the
@@ -78,7 +85,10 @@ Three models in sequence, each in its own file:
 - **Poll every 0.5 s of the plugin's own clock** (two `stat` calls), at once when the
   clock runs backwards or a setting changes. The file is read on the render thread and
   never in a setter or the constructor (jackpot's rule: Arena constructs every plugin at
-  its startup scan).
+  its startup scan). From v0.1.1 the constructor does touch the disk once, inside Resolume
+  only: the first instance in the process runs `installBundled` (the Arena presets), whose
+  logger `presetLog` opens the log itself so the line is not lost. Do not write that the
+  constructor touches no disk.
 - **Random** is Fisher-Yates per cycle of N steps on PCG's hash of (Seed, cycle): every
   head once a cycle, the order reproducible.
 - **No host beat:** the plugin's own clock at the host's BPM (120 if none) drives the bar
@@ -88,6 +98,35 @@ Three models in sequence, each in its own file:
   "Colour", "Colour_Green", "Colour_Blue"); taken as sRGB codes and decoded.
 
 ## The traps actually hit
+
+- **A frame of no time makes the light zero, by design.** The exposure covers (t0, t1], so
+  a draw at the instant already drawn integrates over nothing and shows no light. Resolume
+  draws each instant two or more times (preview, output, thumbnails) at the same SetTime,
+  so before v0.1.1 every second draw of a frame was dark and the preview and output
+  disagreed on flashes. **The repeat guard in `ProcessOpenGL` is load-bearing here, not
+  tidiness**: a host time that moved by under `kRepeatSeconds` (0.0005) and not backwards
+  is a repeat, for up to `kMaxRepeats` (8) in a row (more is a stopped clock, and every
+  draw counts again). A repeat redraws the last exposure and advances nothing: not the
+  clock or its vote, the audio, the beat, a pending Fire (a press between two draws of one
+  instant waits for the next instant), the chase or any bank. A map change on a repeat
+  zeroes the exposure, sized to the new heads. Never let a
+  repeat reach `rig.Advance`/`rig.Exposure`.
+- **The onset followers snapped on a frame of no time.** `coefficient()` returned 1 for
+  dt <= 0, a whole release in no time: the kick dropped to nothing and the onset floor
+  reset, so repeats made Onset fire 40 flashes for 34 kicks. Now only the very first frame
+  (nothing to filter from) snaps; after it, dt == 0 is no change. `--follower` (no GL)
+  holds it, with `Analyser::snapOnNoTime` as its negative control.
+- **SliceMap polls from ProcessOpenGL, never the constructor.** Every 0.5 s of plugin time
+  it stats the preset and re-reads the small `AdvancedOutput.xml` pointer; the preset
+  itself is re-read only when it changed. The poll runs on repeats too (it is keyed to
+  plugin time, which a repeat does not move).
+- **InitGL left the host's vertex array and array buffer at 0** (compiling through ffglex
+  and building the quad). InitGL and DeInitGL now run inside `ScopedGLState`, as
+  ProcessOpenGL already did; `--state`'s second check binds a host VAO, buffer, texture,
+  blend, viewport and clear colour round them.
+- **The log folder came from `mkdir -p '<path>'` through `std::system`**: milliseconds in
+  a constructor and broken by a quote in `$HOME`. `Diag.cpp` makes it with mkdir(2) one
+  component at a time; `--diag` checks it under a path with a quote in it.
 
 - **RGBA16F truncates on this Mac's GPU.** With the light buffer RGBA16F, every measured
   light came back LOW, by up to 9e-4 relatively, and a long flash summed over 600 frames
@@ -148,11 +187,38 @@ Verified offline, on this Mac (M4 Max, and Apple's software renderer at 320x180)
 - alpha in all three looks over opaque, half and clear clip; a resize keeping the
   banks; the host's GL state.
 
+Added for v0.1.1 (2026-12-05, same machine; `tools/verify.sh` all green, oxbow and the
+Arena presets step included):
+
+- `--repeats` (3 checks): each frame drawn three times at the same host time against once,
+  on Eighth Beat with a 2 ms tube, Beat with a 50 ms tube and Fire every 37 frames, and
+  Onset on the harness's kicks: 0 frames differ, every repeat draw equal to its instant's
+  first, every flash and step counted once. v0.1.0's code: 284 and 470 repeat draws
+  differing from their instant's first, and Onset 40 flashes for 34.
+- `--follower` (2, no GL, also under `--offline`): a latched kick survives a frame of no
+  time; 300 frames of kicks give the same onsets on the same frames with a no-time frame
+  after every frame (v0.1.0: 42 against 51).
+- `--diag` (2): the first constructor under 2 ms and touching no disk outside Resolume;
+  InitGL makes the nested log folder under a path with a quote in it.
+- `--clock` (2, real time, about 2.5 s): milliseconds an hour in (Resolume) and seconds
+  from 0 (a harness), each instant drawn twice on the wall's pace: the switch from the
+  wall clock to the host's takes no step on its frame, at most one step a frame. A
+  regression guard: v0.1.0's code passed it too.
+- `--state` is 2 checks (was 1): the second wraps InitGL and DeInitGL.
+- verify.sh's **Repeat draws** step: `--film 240` against `--film 240 --repeat 3`, byte
+  for byte, on Eighth Beat Bounce and on Onset with `--kicks`.
+- verify.sh's **Arena presets** step (the kit's `build . --check`).
+- **In Arena 7.29 on macOS**, through its REST API: it loaded, all five presets are listed
+  and each recalls exactly (`arena_presets.py check`), and each was drawn there as a still
+  on a test picture (`arena_presets.py shots`). The stills landed between flashes, so they
+  show Room Light, not a flash: do not describe a preset from them. None was watched
+  moving.
+
 Assumed, not verified:
 
 - **Which side of an Input Mask Arena shows.** The editor shades the inside for Invert 1;
   the plugin follows that. Step 5's result is under "In Arena".
-- **Windows.** The Documents folder through `SHGetKnownFolderPath`, `_wfopen` and
+- **Windows.** v0.1.1 on Windows: WINDOWS_PENDING. The Documents folder through `SHGetKnownFolderPath`, `_wfopen` and
   `_wstat64`: MSVC compiled them clean, with no warnings, on ci.yml's first run
   (2026-11-16). Running them is under "In Arena".
 - **Avenue** writes the same files under `Resolume Avenue`. Not seen; the path is
@@ -182,7 +248,7 @@ Assumed, not verified:
 
 ## The negative controls and mutants
 
-`xntest --negative`, 16 wrong models, each required to fail its check:
+`xntest --negative`, 18 wrong models (16 before v0.1.1), each required to fail its check:
 
 | check | wrong model |
 | --- | --- |
@@ -202,8 +268,11 @@ Assumed, not verified:
 | alpha | the clip's alpha passed through under Fill and Outline |
 | resize | a new raster empties every bank |
 | cues | every control ramps |
+| repeats | every draw advances, a repeat of the same host time included (`kHookNoRepeatGuard`, v0.1.1) |
+| follower | a frame of no time snaps every follower, a whole release in no time (`snapOnNoTime`, v0.1.1) |
 
-`tools/mutate.sh`, 13 one-character mutants, all caught (2026-11-09):
+`tools/mutate.sh`, 15 one-character mutants, all caught (13 on 2026-11-09, the last two
+added for v0.1.1, all 15 on 2026-12-05):
 
 | where | mutant | caught by |
 | --- | --- | --- |
@@ -220,6 +289,8 @@ Assumed, not verified:
 | SliceMap.cpp | collapse only when x differs | --reader |
 | Xenon.cpp | the map not flipped to GL's y up | --inside |
 | Xenon.cpp | Outline's Width scaled the wrong way | --inside |
+| Xenon.cpp | a repeat draw taken for a new instant, `<` -> `>` | --repeats |
+| Audio.cpp | a frame of no time snaps the followers, `return 0` -> `return 1` | --follower |
 
 ## The sweep's honest list
 
@@ -239,8 +310,14 @@ alive bare: on unmaptest's four heads a slow Recharge leaves a bank short after 
   shader's order is written (`tools/glslc.sh` mirrors it).
 - `source/Xenon.{h,cpp}`: the plugin: clock, audio, map, rig, geometry, the passes.
 - `source/Audio`, `PassBuffer`, `Diag`, `GLState`: the fleet's, adapted.
-- `tools/xntest/main.cpp` (the host, clips, PNG, pipe) and `checks.inc` (the checks, the
-  independent models, the negative controls, the bench).
+- `tools/xntest/main.cpp` (the host, clips, PNG, pipe; `--repeat N` draws every frame N
+  times at the same host time, with `--film`, `--pipe` and `--out`) and `checks.inc` (the
+  checks, the independent models, the negative controls, the bench).
+- `source/ArenaPresets.{h,cpp}`: the fleet kit's installer, vendored: Resolume's preset
+  folder, once per process, only inside Arena or Avenue.
+- `presets/arena.json` (the five presets, by hand), `presets/arena/` (the XML the kit
+  builds from it, committed), `presets/arena-schema.json` (the control list harvested from
+  Arena), `cmake/ArenaPresets.cmake` (compiles the XML in).
 - `tools/slicedump`: prints what the reader finds in a preset (`--active` for this Mac's).
 
 ## In Arena (2026-11-16: 7.29.0 on this Mac, 7.27.1 on win-lab)
@@ -275,7 +352,8 @@ to main.
   being byte-identical to its fixture in `tests/presets/`. WebGL2 needs
   EXT_color_buffer_float and EXT_float_blend for the R32F light buffer; without either the
   page stops and says so.
-- **The CPU half is a port, and only a reader checks it.** `demo/port.js`: Controls.cpp
+- **The CPU half is a port, and only a reader checks it.** From v0.1.1 it carries the
+  repeat guard too (the page draws each frame once, so it should never trip). `demo/port.js`: Controls.cpp
   whole, Rig.cpp whole (less the hooks), SliceMap.cpp's reader, grid, order and SameHeads
   (not the file side: Documents, the pointer, stat), and Xenon.cpp's CPU half (clock with
   declared seconds, the beat, the frame, geometry, quads, colour). It was compared once
@@ -306,9 +384,33 @@ to main.
   `undefined` for an id it does not know, so the page's map-shaped entry has a listener
   of its own that puts its size back.
 
+## Arena-native presets (v0.1.1)
+
+Five presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`): Beat Chase (the
+defaults), Bar Hit, Outline Bounce, Blackout Reveal and Warm Build. Each sets Pattern,
+Trigger, Recharge, Decay, Intensity, Colour, Look, Width and Room Light. The `keep` list
+leaves the rig and the audio alone: Audio, Threshold, Slices, Preset File, Order, Rows,
+Columns, Seed and Arena's Opacity (Fire is a button and is not stored). Ledger keyed `XN01`.
+
+- **They flash.** They were chosen to stay at or below 2 flashes a second per area and
+  0.5 Hz full-field at 120 BPM (Trigger Beat or Bar; the only Pattern All is on the
+  Bar). Keep any new one there, and keep the guide's warning that Quarter/Eighth Beat and
+  Onset flash much faster.
+- **There is no Preset control, so every preset is Arena-only and `presets/arena.json` is
+  written by hand.** Edit it, then run
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`,
+  which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake` compiles that in, so
+  commit both: verify.sh's "Arena presets" step fails when the XML is not what the JSON
+  says. `arena_presets.py harvest` re-reads the control list from a running Arena into
+  `presets/arena-schema.json`.
+- Values in the JSON are Arena's 0..1 slider positions for Recharge, Decay, Intensity and
+  Width (geometric or linear, `Controls.cpp`): Recharge 0.5663 is 0.25 s, Decay 0.2943 is
+  2 ms, Width 0.5396 is 12 px.
+
 ## Not done
 
-- No OpenFX port, no presets.
+- No OpenFX port, no Preset control (the presets are Arena-only).
 - No reply to the viewer who asked for it.
 
 ## Open design questions

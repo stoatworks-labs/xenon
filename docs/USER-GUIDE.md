@@ -31,7 +31,7 @@ Output preset with a full-frame slice, a slice rotated a little, a triangular po
 slices seen through input masks (a triangle and a circle), with Pattern All, Look Outline and
 35% room light, on the frame that catches a beat at 120 BPM.*
 
-> **Before you rely on this:** it's at **v0.1.0**, the first release, and early days.
+> **Before you rely on this:** this is **v0.1.1**, and still early days.
 > Everything below was compiled, rendered and measured offline on an Apple Silicon Mac (macOS
 > 26), by a harness that drives the plugin's own class in a headless GL context, at two
 > rasters (1280×720 and 320×180) and again on Apple's software renderer. It reads the slices
@@ -40,11 +40,15 @@ slices seen through input masks (a triangle and a circle), with Pattern All, Loo
 > over Δt/RC from 0.13 to 4, and a flash's light summed over every frame it lands in is its
 > energy, whatever its length. Every head lights on the frame its beat falls in, for 24 beats
 > of every pattern, and every pixel of every head, lit alone, is inside its slice exactly when
-> an independent winding number in double says so. Sixteen models that are wrong on purpose
-> and thirteen one-character changes to the shipped code are all caught, and all 19 controls
-> the sweep can move change the picture. In Resolume Arena 7.29.0 on a Mac it loaded, read the
-> active Advanced Output preset and drew its slices; on Windows, in Arena 7.27.1 with no GPU,
-> every control came up as declared and a preset's slices lit in the Composition Monitor.
+> an independent winding number in double says so. Drawing every frame three times, as
+> Resolume does, gives the same film byte for byte as drawing it once. Eighteen models that are
+> wrong on purpose and fifteen one-character changes to the shipped code are all caught, and all
+> 19 controls the sweep can move change the picture. In Resolume Arena 7.29.0 on a Mac, v0.1.0
+> loaded, read the active Advanced Output preset and drew its slices; v0.1.1 loaded in Arena 7.29
+> and its five presets were listed and recalled exactly through Arena's REST API, and each drawn
+> there as a still on a test picture, never watched moving. On Windows, in Arena 7.27.1 with no
+> GPU, v0.1.0's every control came up as declared and a preset's slices lit in the Composition
+> Monitor; v0.1.1 on Windows: WINDOWS_PENDING.
 > Onset on real music, and a full-length gig, are still to be seen. Try it on a spare layer before
 > you put it in a show.
 >
@@ -160,6 +164,52 @@ work on the grid as they do on a map.
 
 ---
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has five
+presets for SW Xenon. Xenon has no Preset control of its own, so all five are Arena-only. Each
+sets **Pattern**, **Trigger**, **Recharge**, **Decay**, **Intensity**, **Colour**, **Look**,
+**Width** (12 px in all five) and **Room Light**:
+
+- **Beat Chase**: the defaults. Forward on the Beat, Recharge 0.25 s, Decay 2 ms, Intensity 1,
+  white, Fill, Room Light 100%. One slice a beat, a sharp white flash over the clip, every flash
+  full. Pick it to get back to the out-of-the-box look.
+- **Bar Hit**: All on the Bar, Recharge 1 s, Decay 20 ms, Intensity 1, white, Fill, Room Light
+  100%. Every slice at once, once a bar, with a short tail; two seconds is time enough for the
+  banks to refill.
+- **Outline Bounce**: Bounce on the Beat, Recharge 0.25 s, Decay 80 ms, Intensity 1.2, white,
+  Outline, Room Light 100%. Tubes round the slices' edges chasing there and back, each flash a
+  soft glow.
+- **Blackout Reveal**: Random on the Beat, Recharge 50 ms, Decay 150 ms, Intensity 1.5, white,
+  Gate, Room Light 0. Black between flashes; each beat shows one slice of the clip, fading out,
+  every slice once a lap in a shuffled order.
+- **Warm Build**: Build on the Beat, Recharge 2 s, Decay 80 ms, Intensity 1.2, a warm amber,
+  Fill, Room Light 100%. Each beat fires every head up to the step's, so the lit area grows
+  across the lap; the first heads fire on every beat and are the weakest, because their banks
+  never get time to refill.
+
+`presets/arena.json` in the source has the exact values.
+
+**The bundled presets were chosen to stay at or below 2 flashes a second per area and 0.5 Hz
+full-field**, at 120 BPM (the rates scale with the tempo: see
+[Flashing, and keeping it safe](#flashing-and-keeping-it-safe)). Bar Hit lights every slice at
+once, once a bar. That full-field figure assumes a map of four or more slices, none filling the
+picture: a slice that fills it flashes the whole picture whenever its head fires, up to twice a
+second on Trigger Beat. **Change Trigger to Quarter Beat or Eighth Beat (8 and 16 steps a second
+at 120 BPM), or to Onset (as fast as the music's hits), and the same preset flashes much faster**,
+well past the three-a-second line.
+
+There's nothing to install. The first time Arena or Avenue loads Xenon, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Xenon/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. They leave your rig and the audio alone: **Slices**, **Preset
+File**, **Order**, **Rows**, **Columns**, **Seed**, **Audio**, **Threshold**, the **Fire** button
+and Arena's own Opacity. Xenon only replaces a preset it wrote and you haven't changed: edit one
+and yours stays, delete one and it stays gone. Delete the whole `SW Xenon` folder to get them all
+back. Set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
+---
+
 ## Flashing, and keeping it safe
 
 Xenon flashes because that's what it is for. People with photosensitive epilepsy can have a
@@ -219,7 +269,8 @@ venues post a notice for a reason.
 - **Onset**: a hit in the **Audio** input, louder than **Threshold** says.
 - **Fire Only**: only when you press Fire.
 
-**Fire** is one step now, in any Trigger mode, on the press (not the release).
+**Fire** is one step now, in any Trigger mode, on the press (not the release). From v0.1.1 a
+press that lands between two of Resolume's draws of the same frame fires once, on the next frame.
 
 **Audio** is the sound Onset listens to: one of Resolume's audio sources. **Threshold** (0 to 1,
 default 0.4) is how far a hit has to stand out from what came before it. Nobody has measured
@@ -300,7 +351,8 @@ the chase back at its first step.
 Each frame, on the CPU, in double precision:
 
 1. Every 0.5 s of its own clock Xenon checks the two files' modification times, and re-reads the
-   preset if either changed. The file is read on the render thread, never at load.
+   preset if either changed. The file is read on the render thread, never at load. (The one
+   thing loading writes is Resolume's preset folder, above, and only inside Resolume.)
 2. The chase finds which steps fall inside this frame (from the host's bar phase, an onset or a
    press) and which heads each one lights.
 3. Each head's bank is charged for the frame, and each firing dumps it: a flash of
@@ -308,10 +360,19 @@ Each frame, on the CPU, in double precision:
 4. Each flash's light is integrated over the frame's own interval in closed form, so a frame
    sees exactly the light that fell in it. One number per head goes to the GPU.
 
+Resolume draws each frame more than once, for its preview, its output and its thumbnails, at the
+same time. From v0.1.1 only the first draw of a moment runs these steps; the others draw the same
+light again and move nothing on: not the clock, the audio, the beat, a Fire press, the chase or a
+bank. Before, the second draw saw a frame in which no time had passed, so no light had fallen in
+it, and it showed none: a flash could be in the preview and missing from the output.
+
 Then, on the GPU, one quad per lit head (its bounding box) is drawn additively into a light
 buffer, and each pixel decides whether its centre is inside the head's slice by counting how
 many of the slice's edges a line from it crosses. The clip and the light are combined in linear
 light, and the result is turned back into sRGB.
+
+Xenon puts back the GL state Resolume had bound when it hands a frame back. From v0.1.1 it does the
+same when it loads and unloads: before, loading Xenon reset the vertex array Resolume had bound.
 
 ---
 
@@ -345,6 +406,14 @@ the preset lives under `Documents/Resolume Avenue`.
 **The flashes get dimmer and dimmer.** That's the banks running out of charge: the chase is
 faster than Recharge lets them refill. Shorten Recharge or slow the Trigger.
 
+**A flash shows in the preview but not the output**, or the other way round. That was v0.1.0:
+Resolume's second draw of a frame showed no light. From v0.1.1 every draw of a frame shows the same
+flash; if you still see it, it's a bug worth reporting, with the host and version.
+
+**Onset fires more often than the music hits.** Before v0.1.1, Resolume's repeat draws made the
+onset detector oversensitive (40 flashes for 34 hits on the harness's music). If it still does,
+raise **Threshold**.
+
 **Some slices flash brighter than others.** They fire at different intervals (Bounce, Build,
 Random at a lap's join), so they've had different times to charge. That's the model.
 
@@ -359,6 +428,10 @@ log has the error, and says which map was read, every re-read, and anything that
 macOS    ~/Library/Logs/xenon/xenon.YYYY-MM-DD.log
 Windows  %LOCALAPPDATA%\xenon\logs\xenon.YYYY-MM-DD.log
 ```
+
+From v0.1.1 the log folder is made without a shell, so the log works when your home folder's path
+contains a quote (an apostrophe in your name, say). Before, a quote stopped the folder being made,
+so there could be no log.
 
 ---
 
@@ -375,7 +448,7 @@ Windows  %LOCALAPPDATA%\xenon\logs\xenon.YYYY-MM-DD.log
 - **Resolume's spectrum is unmeasured**, so Threshold's scale is a guess.
 - **Hard edges**, no antialiasing: a pixel is in or out.
 - **Every flash on one step is the same colour.** There's no per-head colour.
-- **No presets** and no OpenFX version.
+- **Five presets in Resolume's menu, no Preset control.** And no OpenFX version.
 - **The [browser demo](https://xenon-demo.stoatworks-labs.com/) is a port.** It runs the
   plugin's shaders unedited and a JavaScript port of its chase, banks and preset reader, which
   only a reader checks. It has no audio, so Onset steps only on Fire, and it takes its tempo
