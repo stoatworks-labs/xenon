@@ -1,5 +1,7 @@
 #include "Xenon.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 
@@ -28,6 +30,14 @@ constexpr double kMaxFrameDelta = 0.25;
 
 /// Below this a head's light is not drawn.
 constexpr float kDark = 1e-6f;
+
+/// Resolume draws each instant two or more times (preview, output,
+/// thumbnails) with SetTime repeating the same time. A draw whose host time
+/// moved by less than this (and not backwards) is a repeat of the last one:
+/// it shows the same light and advances nothing. More than kMaxRepeats in a
+/// row is a stopped clock, and every call counts again.
+constexpr double kRepeatSeconds = 0.0005;
+constexpr int kMaxRepeats       = 8;
 
 double wallSeconds()
 {
@@ -62,6 +72,18 @@ static_assert( PT_COUNT - PT_ABOUT_FIRST == stoatworks::about::kParamCount,
                "the About run no longer matches StoatworksAbout.h" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	xenon::diag::init();
+	xenon::diag::info( message );
+}
+} // namespace
+
 XenonPlugin::XenonPlugin()
 {
 	SetMinInputs( 1 );
@@ -126,11 +148,18 @@ XenonPlugin::XenonPlugin()
 	}
 	for( FFUInt32 i = PT_ABOUT_FIRST; i < PT_COUNT; ++i )
 		SetParamGroup( i, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult XenonPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//Compiling through ffglex and building the quad leave the host's vertex
+	//array and array buffer at 0: put back whatever the host had bound.
+	ScopedGLState restore;
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -341,22 +370,49 @@ FFResult XenonPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	glDisable( GL_BLEND );
 
 	//---------------------------------------------------------------------
+	// A repeat draw of the instant already drawn (Resolume draws each one
+	// for the preview, the output and thumbnails) shows the light that
+	// instant caught and advances nothing: not the clock or its vote, the
+	// audio, the beat, a pending Fire, the chase or any bank. Without this
+	// the second draw saw a frame of no time, ( now, now ], and showed no
+	// light at all, so the preview and the output disagreed on every flash.
+	//---------------------------------------------------------------------
+	bool repeat = false;
+	if( hostTime >= 0.0 && lastHostTime >= 0.0 )
+	{
+		const double moved = hostTime - lastHostTime;
+		if( moved >= 0.0 && moved < kRepeatSeconds && ( hooks & kHookNoRepeatGuard ) == 0 )
+		{
+			if( ++repeatRun <= kMaxRepeats )
+				repeat = true;
+		}
+		else
+			repeatRun = 0;
+	}
+	if( !repeat )
+		lastHostTime = hostTime;
+
+	//---------------------------------------------------------------------
 	// Time, the audio and the beat.
 	//---------------------------------------------------------------------
-	UpdateClock();
-	if( settledJump )
+	double dt = 0.0;
+	if( !repeat )
 	{
-		lastNow     = -1.0;
-		settledJump = false;
-	}
-	const double dt = lastNow >= 0.0 ? std::clamp( now - lastNow, 0.0, kMaxFrameDelta ) : 0.0;
-	lastNow         = now;
-	++frameCount;
-	UpdateAudio( dt );
+		UpdateClock();
+		if( settledJump )
+		{
+			lastNow     = -1.0;
+			settledJump = false;
+		}
+		dt      = lastNow >= 0.0 ? std::clamp( now - lastNow, 0.0, kMaxFrameDelta ) : 0.0;
+		lastNow = now;
+		++frameCount;
+		UpdateAudio( dt );
 
-	if( barPhase != lastBarPhase && lastBarPhase >= 0.0f )
-		hostBeatSeen = true;
-	lastBarPhase = barPhase;
+		if( barPhase != lastBarPhase && lastBarPhase >= 0.0f )
+			hostBeatSeen = true;
+		lastBarPhase = barPhase;
+	}
 
 	//---------------------------------------------------------------------
 	// The slices: the active map, re-read when Arena saves it.
@@ -369,10 +425,12 @@ FFResult XenonPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	}
 	settings.rows    = IntegerFromParam( params[ PT_ROWS ], kMinGrid, kMaxGrid, 2 );
 	settings.columns = IntegerFromParam( params[ PT_COLUMNS ], kMinGrid, kMaxGrid, 4 );
+	bool mapChanged = false;
 	if( source.Poll( now, settings ) )
 	{
 		rig.Reset( static_cast< int >( source.Map().heads.size() ) );
 		geometryDirty = true;
+		mapChanged    = true;
 		++mapChanges;
 		diag::info( "slices: " + describe( source.Map() ) );
 	}
@@ -393,9 +451,16 @@ FFResult XenonPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	in.recharge = RechargeFromParam( params[ PT_RECHARGE ] );
 	in.decay    = DecayFromParam( params[ PT_DECAY ] );
 	in.seed     = static_cast< uint32_t >( IntegerFromParam( params[ PT_SEED ], 0, kMaxSeed, 1 ) );
-	firePresses = 0;
-	rig.Advance( now, dt, in, order );
-	rig.Exposure( now, dt, in.decay, exposure );
+	if( !repeat )
+	{
+		//A press that lands between two draws of one instant waits for the
+		//next instant rather than firing into a repeat.
+		firePresses = 0;
+		rig.Advance( now, dt, in, order );
+		rig.Exposure( now, dt, in.decay, exposure );
+	}
+	else if( mapChanged )
+		exposure.assign( static_cast< size_t >( rig.HeadCount() ), 0.0f );
 	const float intensity = static_cast< float >( IntensityFromParam( params[ PT_INTENSITY ] ) );
 	light.resize( exposure.size() );
 	for( size_t h = 0; h < exposure.size(); ++h )
@@ -509,6 +574,7 @@ FFResult XenonPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 //---------------------------------------------------------------------------
 FFResult XenonPlugin::DeInitGL()
 {
+	ScopedGLState restore;
 	lightShader.FreeGLResources();
 	compositeShader.FreeGLResources();
 	quad.Release();

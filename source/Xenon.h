@@ -35,7 +35,8 @@ struct HeadPixels
 /// sets 0.
 enum PluginHook : int
 {
-	kHookResizeForgets = 1 << 8///< a new raster empties every bank
+	kHookResizeForgets = 1 << 8,///< a new raster empties every bank
+	kHookNoRepeatGuard = 1 << 9 ///< every draw advances, a repeat of the same host time included
 };
 
 /**
@@ -184,6 +185,8 @@ private:
 	// clock, because Resolume has sent both seconds and milliseconds.
 	//-------------------------------------------------------------------
 	double hostTime     = -1.0;
+	double lastHostTime = -1.0;///< the host time the last non-repeat draw saw
+	int repeatRun       = 0;   ///< repeat draws in a row
 	double lastRawTime  = -1.0;
 	double lastWallTime = -1.0;
 	double wallStart    = -1.0;

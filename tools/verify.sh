@@ -156,9 +156,10 @@ step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 # Every claim the README makes, in the order the README makes them. Each
 # picture check runs at 1280x720 and 320x180 unless it says otherwise (reread,
 # audio and alpha use the smaller; resize goes from each to about half).
-# reader, pointer, cues and names need no GL.
-CHECKS="reread charge chase inside energy audio alpha resize state"
-for check in $CHECKS reader pointer cues names; do
+# reader, pointer, cues, names and follower need no GL; diag and clock run
+# here only (clock paces itself in real time, 2.5 s).
+CHECKS="reread charge chase inside energy audio alpha resize state repeats"
+for check in $CHECKS diag clock reader pointer cues names follower; do
 	if out=$( "$XNTEST" --$check 2>&1 ); then
 		printf '   ok   xntest --%s: %s checks\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' )"
 	else
@@ -235,6 +236,23 @@ echo "ok   | head -c 1: exit 1 from --pipe and --film, not SIGPIPE's 141"
 rm -f "$raw" "$cues" "$out"
 
 #---------------------------------------------------------------------------
+step "Repeat draws"
+#---------------------------------------------------------------------------
+# Resolume draws each instant two or more times (preview, output, thumbnails)
+# at the same host time. Three draws a frame must be the same film, byte for
+# byte, as one -- on a fast chase, and on the onset detector's kicks.
+once=$( mktemp ); thrice=$( mktemp )
+film_twice() {
+	"$XNTEST" --film 240 --size 64x36 "$@" > "$once" 2>/dev/null || fail "--film 240 $*"
+	"$XNTEST" --film 240 --size 64x36 --repeat 3 "$@" > "$thrice" 2>/dev/null || fail "--film 240 --repeat 3 $*"
+	cmp -s "$once" "$thrice" || fail "--film 240 $*: three draws a frame differ from one"
+	echo "ok   --film 240 $*: one draw a frame and three give the same $( wc -c < "$once" | tr -d ' ' ) bytes"
+}
+film_twice --set "Trigger=Eighth Beat" --set "Pattern=Bounce"
+film_twice --kicks --set "Trigger=Onset"
+rm -f "$once" "$thrice"
+
+#---------------------------------------------------------------------------
 step "Negative controls"
 #---------------------------------------------------------------------------
 # Every check above, against a model that is deliberately wrong, required to
@@ -256,6 +274,22 @@ step "Dead controls"
 #---------------------------------------------------------------------------
 # The only thing that catches a uniform whose name does not match the C++.
 python3 tools/sweep.py --build "$BUILD" || fail "a dead control"
+
+#---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+#---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 #---------------------------------------------------------------------------
 step "Cost"

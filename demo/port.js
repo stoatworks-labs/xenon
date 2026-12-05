@@ -945,6 +945,13 @@ export const kMaskOutside = 2;
 const kMaxFrameDelta = 0.25;
 /** Below this a head's light is not drawn. */
 const kDark = f32(1e-6);
+/**
+ * A draw whose host time moved by less than this (and not backwards) repeats
+ * the last instant: Resolume draws each one for the preview, the output and
+ * thumbnails. More than kMaxRepeats in a row is a stopped clock.
+ */
+const kRepeatSeconds = 0.0005;
+const kMaxRepeats = 8;
 
 function toLinear(code) {
   code = clampTo(code, 0.0, 1.0);
@@ -983,6 +990,8 @@ export class Xenon {
     this.now = 0.0;
     this.lastNow = -1.0;
     this.frameCount = 0;
+    this.lastHostTime = -1.0;
+    this.repeatRun = 0;
 
     // The beat, as SetBeatInfo last said.
     this.bpm = f32(120.0);
@@ -1070,14 +1079,28 @@ export class Xenon {
    * the edge texture must be uploaded again.
    */
   ProcessFrame(time, width, height) {
-    // Time, (no audio) and the beat.
-    this.now = time;
-    const dt = this.lastNow >= 0.0 ? clampTo(this.now - this.lastNow, 0.0, kMaxFrameDelta) : 0.0;
-    this.lastNow = this.now;
-    ++this.frameCount;
+    // A repeat draw of the instant already drawn shows the light that
+    // instant caught and advances nothing.
+    let repeat = false;
+    if (time >= 0.0 && this.lastHostTime >= 0.0) {
+      const moved = time - this.lastHostTime;
+      if (moved >= 0.0 && moved < kRepeatSeconds) {
+        if (++this.repeatRun <= kMaxRepeats) repeat = true;
+      } else this.repeatRun = 0;
+    }
+    if (!repeat) this.lastHostTime = time;
 
-    if (this.barPhase !== this.lastBarPhase && this.lastBarPhase >= 0.0) this.hostBeatSeen = true;
-    this.lastBarPhase = this.barPhase;
+    // Time, (no audio) and the beat.
+    let dt = 0.0;
+    if (!repeat) {
+      this.now = time;
+      dt = this.lastNow >= 0.0 ? clampTo(this.now - this.lastNow, 0.0, kMaxFrameDelta) : 0.0;
+      this.lastNow = this.now;
+      ++this.frameCount;
+
+      if (this.barPhase !== this.lastBarPhase && this.lastBarPhase >= 0.0) this.hostBeatSeen = true;
+      this.lastBarPhase = this.barPhase;
+    }
 
     // The slices: the active map, re-read when Arena saves it.
     const p = this.params;
@@ -1111,9 +1134,12 @@ export class Xenon {
       decay: DecayFromParam(p[PT.DECAY]),
       seed: IntegerFromParam(p[PT.SEED], 0, kMaxSeed, 1) >>> 0,
     };
-    this.firePresses = 0;
-    this.rig.Advance(this.now, dt, input, this.order);
-    this.exposure = this.rig.Exposure(this.now, dt, input.decay);
+    if (!repeat) {
+      // A press between two draws of one instant waits for the next instant.
+      this.firePresses = 0;
+      this.rig.Advance(this.now, dt, input, this.order);
+      this.exposure = this.rig.Exposure(this.now, dt, input.decay);
+    } else if (mapChanged) this.exposure = new Float32Array(this.rig.HeadCount());
     const intensity = f32(IntensityFromParam(p[PT.INTENSITY]));
     this.light = new Float32Array(this.exposure.length);
     for (let h = 0; h < this.exposure.length; ++h) this.light[h] = this.exposure[h] * intensity;

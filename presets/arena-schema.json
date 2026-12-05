@@ -1,0 +1,163 @@
+{
+  "SW Xenon": {
+    "uid": "XN01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Pattern",
+        "type": "choice",
+        "options": [
+          "Forward",
+          "Reverse",
+          "Bounce",
+          "Build",
+          "Random",
+          "All"
+        ],
+        "default": "Forward",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Trigger",
+        "type": "choice",
+        "options": [
+          "Bar",
+          "Beat",
+          "Half Beat",
+          "Quarter Beat",
+          "Eighth Beat",
+          "Onset",
+          "Fire Only"
+        ],
+        "default": "Beat",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Audio",
+        "type": "kept"
+      },
+      {
+        "name": "Threshold",
+        "type": "kept"
+      },
+      {
+        "name": "Seed",
+        "type": "kept"
+      },
+      {
+        "name": "Recharge",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5663233399391174
+      },
+      {
+        "name": "Decay",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.2942959666252136
+      },
+      {
+        "name": "Intensity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Colour",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0
+      },
+      {
+        "name": "Colour_Green",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0
+      },
+      {
+        "name": "Colour_Blue",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0
+      },
+      {
+        "name": "Look",
+        "type": "choice",
+        "options": [
+          "Fill",
+          "Outline",
+          "Gate"
+        ],
+        "default": "Fill",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Width",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.53959059715271
+      },
+      {
+        "name": "Room Light",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0
+      },
+      {
+        "name": "Slices",
+        "type": "kept"
+      },
+      {
+        "name": "Preset File",
+        "type": "kept"
+      },
+      {
+        "name": "Order",
+        "type": "kept"
+      },
+      {
+        "name": "Rows",
+        "type": "kept"
+      },
+      {
+        "name": "Columns",
+        "type": "kept"
+      }
+    ]
+  }
+}

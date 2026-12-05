@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Outline Bounce" uniqueId="XN01" className="SW Xenon">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Xenon" type="DryWetEffect" uniqueTypeId="XN01" uniqueId="6907734956795" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Xenon" type="FFGLEffect" uniqueTypeId="XN01" uniqueId="8214222025782" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Pattern" T="FLOAT" default="0" value="2" storeChoices="0"/>
+        <ParamChoice name="Trigger" T="FLOAT" default="1" value="1" storeChoices="0"/>
+        <ParamRange name="Recharge" T="DOUBLE" default="0.5663233399391174" value="0.5663">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Decay" T="DOUBLE" default="0.2942959666252136" value="0.7658">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Intensity" T="DOUBLE" default="0.5" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Colour" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Colour_Green" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Colour_Blue" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Look" T="FLOAT" default="0" value="1" storeChoices="0"/>
+        <ParamRange name="Width" T="DOUBLE" default="0.53959059715271" value="0.5396">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Room Light" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="XN01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

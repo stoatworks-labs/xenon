@@ -35,6 +35,8 @@ MUTANTS=(
 	"source/SliceMap.cpp|b[ i ].x ) > kSameRegion|b[ i ].x ) < kSameRegion|--reader|C++: two regions the same only when their x differ, > -> <"
 	"source/Xenon.cpp|out.push_back( { p.x * width, ( 1.0 - p.y ) * height } );|out.push_back( { p.x * width, ( 1.0 + p.y ) * height } );|--inside|C++: the map not flipped to GL's y up, - -> +"
 	"source/Xenon.cpp|? double( height ) / map.compHeight : 1.0;|? double( height ) * map.compHeight : 1.0;|--inside|C++: Outline's Width scaled the wrong way, / -> *"
+	"source/Xenon.cpp|moved >= 0.0 && moved < kRepeatSeconds|moved >= 0.0 && moved > kRepeatSeconds|--repeats|C++: a repeat draw taken for a new instant, < -> >"
+	"source/Audio.cpp|return 0.0f;|return 1.0f;|--follower|C++: a frame of no time snaps the followers (a whole release), 0 -> 1"
 )
 
 limit() {

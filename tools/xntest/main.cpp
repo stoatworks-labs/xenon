@@ -51,6 +51,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dirent.h>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -59,6 +60,7 @@
 #include <sstream>
 #include <string>
 #include <sys/stat.h>
+#include <thread>
 #include <sys/time.h>
 #include <unistd.h>
 #include <vector>
@@ -476,6 +478,7 @@ struct Host
 	int frame  = 0;
 	double fps = 60.0;
 	double bpm = 120.0;///< 0: no beat sent
+	int repeat = 1;    ///< draws per frame, every one at the same host time (Resolume draws an instant 2+ times)
 	Clip clip;         ///< empty: whatever was last uploaded stays
 	std::function< void( int ) > beforeFrame;
 	Floats scratch;
@@ -602,19 +605,22 @@ struct Host
 				clip( frame, width, height, scratch );
 				Upload( scratch );
 			}
-			plugin.SetTime( Seconds( frame ) );
-			if( bpm > 0.0 )
-				plugin.SetBeatInfo( static_cast< float >( bpm ), PhaseAt( frame ) );
-			++frame;
-			glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
-			glViewport( 0, 0, width, height );
-			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-			glClear( GL_COLOR_BUFFER_BIT );
-			if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+			for( int draw = 0; draw < std::max( repeat, 1 ); ++draw )
 			{
-				std::fprintf( stderr, "ProcessOpenGL failed\n" );
-				return false;
+				plugin.SetTime( Seconds( frame ) );
+				if( bpm > 0.0 )
+					plugin.SetBeatInfo( static_cast< float >( bpm ), PhaseAt( frame ) );
+				glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
+				glViewport( 0, 0, width, height );
+				glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+				glClear( GL_COLOR_BUFFER_BIT );
+				if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+				{
+					std::fprintf( stderr, "ProcessOpenGL failed\n" );
+					return false;
+				}
 			}
+			++frame;
 		}
 		return true;
 	}
@@ -774,12 +780,15 @@ void feedKicks( XenonPlugin& plugin, int frame )
 // --pipe and --film. Raw RGBA, top row first, on the synthetic clock, with a
 // beat at --bpm (120 unless told otherwise).
 //===========================================================================
+int g_repeat = 1;///< --repeat N: every frame drawn N times at the same host time
+
 int runPipe( int width, int height, double fps, double bpm, const std::string& scriptPath, int count, bool readStdin,
              const std::vector< std::string >& settings, bool kicks, const std::string& preset )
 {
 	Host host;
-	host.fps = fps;
-	host.bpm = bpm;
+	host.fps    = fps;
+	host.bpm    = bpm;
+	host.repeat = g_repeat;
 	if( !host.Init( width, height, readStdin ? Clip() : Clip( lookClip ), preset ) )
 		return 1;
 	for( const std::string& setting : settings )
@@ -895,9 +904,10 @@ int main( int argc, char** argv )
 			             "  --list            every parameter and its default\n"
 			             "  --pipe            raw RGBA frames in on stdin, out on stdout\n"
 			             "  --film N          N frames of the clip, raw RGBA on stdout\n"
-			             "  --script PATH     cues for --pipe/--film: 'frame Name value'\n\n"
+			             "  --script PATH     cues for --pipe/--film: 'frame Name value'\n"
+			             "  --repeat N        draw every frame N times at the same host time, as Resolume does (default 1)\n\n"
 			             "  checks: --reader --pointer --names --cues (no GL); --reread --charge --chase --inside --energy\n"
-			             "          --audio --alpha --resize --state;  --negative  --bench\n"
+			             "          --audio --alpha --resize --state --repeats --diag; --follower (no GL);  --negative  --bench\n"
 			             "  --offline         the checks and negative controls that need no GL context (CI)\n" );
 			return 0;
 		}
@@ -929,6 +939,8 @@ int main( int argc, char** argv )
 			mode       = "film";
 			filmFrames = std::max( 1, std::atoi( argv[ ++i ] ) );
 		}
+		else if( argument == "--repeat" && hasNext )
+			g_repeat = std::max( 1, std::atoi( argv[ ++i ] ) );
 		else if( argument == "--script" && hasNext )
 			scriptPath = argv[ ++i ];
 		else if( argument == "--list" )
@@ -1037,8 +1049,9 @@ int main( int argc, char** argv )
 	else
 	{
 		Host host;
-		host.fps = fps;
-		host.bpm = bpm;
+		host.fps    = fps;
+		host.bpm    = bpm;
+		host.repeat = g_repeat;
 		if( !host.Init( width, height, chosen, preset ) )
 			result = 1;
 		else

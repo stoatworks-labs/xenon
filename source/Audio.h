@@ -80,6 +80,13 @@ public:
 		neverPrime = unprimed;
 	}
 
+	/// The negative control for a frame of no time: every dt == 0 frame
+	/// snaps every follower, as it did before (a whole release in no time).
+	void SetSnapOnNoTimeForTest( bool snap )
+	{
+		snapOnNoTime = snap;
+	}
+
 private:
 	std::array< float, kBins > binLevel {};
 	std::array< float, kBins > binPrevious {};
@@ -98,6 +105,7 @@ private:
 	/// Update().
 	bool primed = false;
 	bool neverPrime = false;
+	bool snapOnNoTime = false;
 
 	unsigned long long onsets = 0;
 };

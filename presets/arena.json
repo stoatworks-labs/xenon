@@ -1,0 +1,99 @@
+{
+  "SW Xenon": {
+    "kind": "effect",
+    "uid": "XN01",
+    "keep": [
+      "Audio",
+      "Threshold",
+      "Slices",
+      "Preset File",
+      "Order",
+      "Rows",
+      "Columns",
+      "Seed",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Beat Chase",
+        "params": {
+          "Pattern": "Forward",
+          "Trigger": "Beat",
+          "Recharge": 0.5663,
+          "Decay": 0.2943,
+          "Intensity": 0.5,
+          "Colour": 1.0,
+          "Colour_Green": 1.0,
+          "Colour_Blue": 1.0,
+          "Look": "Fill",
+          "Width": 0.5396,
+          "Room Light": 1.0
+        }
+      },
+      {
+        "name": "Bar Hit",
+        "params": {
+          "Pattern": "All",
+          "Trigger": "Bar",
+          "Recharge": 0.767,
+          "Decay": 0.5886,
+          "Intensity": 0.5,
+          "Colour": 1.0,
+          "Colour_Green": 1.0,
+          "Colour_Blue": 1.0,
+          "Look": "Fill",
+          "Width": 0.5396,
+          "Room Light": 1.0
+        }
+      },
+      {
+        "name": "Outline Bounce",
+        "params": {
+          "Pattern": "Bounce",
+          "Trigger": "Beat",
+          "Recharge": 0.5663,
+          "Decay": 0.7658,
+          "Intensity": 0.6,
+          "Colour": 1.0,
+          "Colour_Green": 1.0,
+          "Colour_Blue": 1.0,
+          "Look": "Outline",
+          "Width": 0.5396,
+          "Room Light": 1.0
+        }
+      },
+      {
+        "name": "Blackout Reveal",
+        "params": {
+          "Pattern": "Random",
+          "Trigger": "Beat",
+          "Recharge": 0.3333,
+          "Decay": 0.8461,
+          "Intensity": 0.75,
+          "Colour": 1.0,
+          "Colour_Green": 1.0,
+          "Colour_Blue": 1.0,
+          "Look": "Gate",
+          "Width": 0.5396,
+          "Room Light": 0.0
+        }
+      },
+      {
+        "name": "Warm Build",
+        "params": {
+          "Pattern": "Build",
+          "Trigger": "Beat",
+          "Recharge": 0.8674,
+          "Decay": 0.7658,
+          "Intensity": 0.6,
+          "Colour": 1.0,
+          "Colour_Green": 0.75,
+          "Colour_Blue": 0.45,
+          "Look": "Fill",
+          "Width": 0.5396,
+          "Room Light": 1.0
+        }
+      }
+    ]
+  }
+}
