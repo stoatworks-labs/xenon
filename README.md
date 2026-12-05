@@ -237,7 +237,7 @@ Arena's clip thumbnail, which the fleet's automated gate reads, never shows Xeno
 most likely because the light is what a head gave off since the last render and the
 thumbnail is a render of its own; so the gate measured only Opacity and Room Light control
 by control (both change the picture) and records the other 16 as out of its reach. The
-harness measures those. v0.1.1 on Windows: WINDOWS_PENDING.
+harness measures those. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 8 checks and failed none (2 skipped), though the gate couldn't exercise the controls (nothing loaded into Preset File).
 
 **Not established:**
 

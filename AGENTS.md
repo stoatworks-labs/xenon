@@ -32,7 +32,7 @@ Public at github.com/stoatworks-labs/xenon, released at **v0.1.0** on 2026-11-16
 advances nothing), a follower fix for frames of no time, `ScopedGLState` round InitGL and
 DeInitGL, a shell-free log folder, and five Arena-native presets (see *Arena-native presets*).
 On macOS Resolume has only driven v0.1.1 through its REST API (the presets); v0.1.1 on
-Windows: WINDOWS_PENDING.
+Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 8 checks and failed none (2 skipped), though the gate couldn't exercise the controls (nothing loaded into Preset File).
 
 ## Decisions taken without asking (the brief says decide and write it down)
 
@@ -218,7 +218,7 @@ Assumed, not verified:
 
 - **Which side of an Input Mask Arena shows.** The editor shades the inside for Invert 1;
   the plugin follows that. Step 5's result is under "In Arena".
-- **Windows.** v0.1.1 on Windows: WINDOWS_PENDING. The Documents folder through `SHGetKnownFolderPath`, `_wfopen` and
+- **Windows.** v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 8 checks and failed none (2 skipped), though the gate couldn't exercise the controls (nothing loaded into Preset File). The Documents folder through `SHGetKnownFolderPath`, `_wfopen` and
   `_wstat64`: MSVC compiled them clean, with no warnings, on ci.yml's first run
   (2026-11-16). Running them is under "In Arena".
 - **Avenue** writes the same files under `Resolume Avenue`. Not seen; the path is

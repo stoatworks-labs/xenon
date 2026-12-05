@@ -48,7 +48,7 @@ slices seen through input masks (a triangle and a circle), with Pattern All, Loo
 > and its five presets were listed and recalled exactly through Arena's REST API, and each drawn
 > there as a still on a test picture, never watched moving. On Windows, in Arena 7.27.1 with no
 > GPU, v0.1.0's every control came up as declared and a preset's slices lit in the Composition
-> Monitor; v0.1.1 on Windows: WINDOWS_PENDING.
+> Monitor; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 8 checks and failed none (2 skipped), though the gate couldn't exercise the controls (nothing loaded into Preset File).
 > Onset on real music, and a full-length gig, are still to be seen. Try it on a spare layer before
 > you put it in a show.
 >
