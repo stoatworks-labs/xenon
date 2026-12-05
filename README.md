@@ -37,15 +37,15 @@ on the frame that catches a beat at 120 BPM.</sub>
 
 ## Download
 
-**[v0.1.0](https://github.com/stoatworks-labs/xenon/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.1](https://github.com/stoatworks-labs/xenon/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`xenon-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/xenon/releases/download/v0.1.0/xenon-0.1.0-macos-universal.dmg) | 291 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`xenon-macos-universal.zip`](https://github.com/stoatworks-labs/xenon/releases/latest/download/xenon-macos-universal.zip) | 251 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`xenon-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/xenon/releases/download/v0.1.1/xenon-0.1.1-macos-universal.dmg) | 335 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`xenon-macos-universal.zip`](https://github.com/stoatworks-labs/xenon/releases/latest/download/xenon-macos-universal.zip) | 288 KB |
 
 </details>
 
@@ -54,8 +54,8 @@ on the frame that catches a beat at 120 BPM.</sub>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`xenon-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/xenon/releases/download/v0.1.0/xenon-0.1.0-windows-x86_64-setup.exe) | 278 KB |
-| x64 · .zip archive | [`xenon-windows-x86_64.zip`](https://github.com/stoatworks-labs/xenon/releases/latest/download/xenon-windows-x86_64.zip) | 157 KB |
+| x64 · .exe installer | [`xenon-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/xenon/releases/download/v0.1.1/xenon-0.1.1-windows-x86_64-setup.exe) | 300 KB |
+| x64 · .zip archive | [`xenon-windows-x86_64.zip`](https://github.com/stoatworks-labs/xenon/releases/latest/download/xenon-windows-x86_64.zip) | 181 KB |
 
 </details>
 
